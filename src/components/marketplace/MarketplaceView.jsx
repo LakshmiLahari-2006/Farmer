@@ -12,13 +12,17 @@ import {
   MapPin, 
   RotateCcw,
   Leaf,
-  Filter
+  Filter,
+  LayoutGrid,
+  Layers,
+  ArrowRight
 } from 'lucide-react';
 
 export const MarketplaceView = () => {
   const { 
     user,
     products, 
+    farmers,
     searchQuery, 
     setSearchQuery,
     selectedCategoryFilter,
@@ -30,11 +34,26 @@ export const MarketplaceView = () => {
   const [sortBy, setSortBy] = useState('popular'); // 'popular', 'newest', 'price-asc', 'price-desc', 'rating'
   const [maxPrice, setMaxPrice] = useState(20000);
   const [onlyOrganic, setOnlyOrganic] = useState(false);
-  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [stockFilter, setStockFilter] = useState('all'); // 'all', 'in-stock', 'out-of-stock'
+  const [viewMode, setViewMode] = useState('grouped'); // 'grouped' | 'grid'
   const [minRating, setMinRating] = useState(0);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
-  const availableStates = ['all', 'Maharashtra', 'Punjab', 'Andhra Pradesh', 'Kerala', 'Rajasthan', 'Karnataka', 'Madhya Pradesh'];
+  const availableStates = useMemo(() => {
+    const states = Array.from(new Set((farmers || []).map(f => f.state).filter(Boolean))).sort();
+    return ['all', ...states];
+  }, [farmers]);
+
+  const categoryCounts = useMemo(() => {
+    const map = {};
+    for (const p of products) {
+      if (!map[p.category]) map[p.category] = { total: 0, inStock: 0, outOfStock: 0 };
+      map[p.category].total += 1;
+      if (p.inStock !== false && p.stock > 0) map[p.category].inStock += 1;
+      else map[p.category].outOfStock += 1;
+    }
+    return map;
+  }, [products]);
 
   // Guarantee view always lands at the top so the Welcome Header and 110 Products are seen first
   useEffect(() => {
@@ -68,8 +87,10 @@ export const MarketplaceView = () => {
       if (p.price > maxPrice) return false;
       // Organic
       if (onlyOrganic && !p.isOrganic) return false;
-      // In Stock
-      if (onlyInStock && (!p.inStock || p.stock <= 0)) return false;
+      // Stock Availability
+      const isAvail = p.inStock !== false && p.stock > 0;
+      if (stockFilter === 'in-stock' && !isAvail) return false;
+      if (stockFilter === 'out-of-stock' && isAvail) return false;
       // Rating
       if (p.rating < minRating) return false;
 
@@ -82,7 +103,22 @@ export const MarketplaceView = () => {
       if (sortBy === 'rating') return b.rating - a.rating;
       return 0;
     });
-  }, [products, selectedCategoryFilter, searchQuery, selectedStateFilter, maxPrice, onlyOrganic, onlyInStock, minRating, sortBy]);
+  }, [products, selectedCategoryFilter, searchQuery, selectedStateFilter, maxPrice, onlyOrganic, stockFilter, minRating, sortBy]);
+
+  const inStockCount = useMemo(
+    () => filteredProducts.filter(p => p.inStock !== false && p.stock > 0).length,
+    [filteredProducts]
+  );
+  const outOfStockCount = filteredProducts.length - inStockCount;
+
+  const groupedByCategory = useMemo(() => {
+    return CATEGORIES_DATA
+      .map(cat => ({
+        category: cat,
+        items: filteredProducts.filter(p => p.category === cat.id)
+      }))
+      .filter(group => group.items.length > 0);
+  }, [filteredProducts]);
 
   const handleResetFilters = () => {
     setSearchQuery('');
@@ -90,7 +126,7 @@ export const MarketplaceView = () => {
     setSelectedStateFilter('all');
     setMaxPrice(20000);
     setOnlyOrganic(false);
-    setOnlyInStock(false);
+    setStockFilter('all');
     setMinRating(0);
     setSortBy('popular');
   };
@@ -132,7 +168,7 @@ export const MarketplaceView = () => {
                 All Agricultural Harvests ({products.length} Products)
               </h1>
               <p className="text-xs sm:text-sm text-stone-600 mt-1">
-                Explore authentic 100% farm-direct produce, spices, grains, seeds, dairy, and farm tools.
+                Explore {products.length} authentic farm-direct products from {farmers.length} verified farmers across {availableStates.length - 1} Indian states, organized by category.
               </p>
             </div>
 
@@ -170,7 +206,7 @@ export const MarketplaceView = () => {
                     : 'bg-white text-stone-700 hover:bg-stone-50 border border-stone-200'
                 }`}
               >
-                <span>{cat.name}</span>
+                <span>{cat.name} ({categoryCounts[cat.id]?.total || 0})</span>
               </button>
             ))}
           </div>
@@ -259,9 +295,34 @@ export const MarketplaceView = () => {
                 />
               </div>
 
-              {/* Quick Checkbox Toggles */}
+              {/* Availability Status Filter */}
               <div className="space-y-2.5 pt-2 border-t border-stone-100">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <label className="text-xs font-bold text-stone-700 uppercase tracking-wider block">
+                  Availability
+                </label>
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                  {[
+                    { label: 'All', val: 'all' },
+                    { label: 'In Stock', val: 'in-stock' },
+                    { label: 'Out', val: 'out-of-stock' }
+                  ].map((opt) => (
+                    <button
+                      key={opt.val}
+                      onClick={() => setStockFilter(opt.val)}
+                      className={`py-1.5 px-2 rounded-xl font-bold transition-all text-center ${
+                        stockFilter === opt.val
+                          ? opt.val === 'out-of-stock'
+                            ? 'bg-rose-600 text-white shadow-xs'
+                            : 'bg-emerald-800 text-white shadow-xs'
+                          : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex items-center gap-2.5 cursor-pointer select-none pt-1">
                   <input
                     type="checkbox"
                     checked={onlyOrganic}
@@ -269,16 +330,6 @@ export const MarketplaceView = () => {
                     className="w-4 h-4 text-emerald-700 rounded border-stone-300 focus:ring-emerald-500"
                   />
                   <span className="text-xs font-bold text-stone-800">🌿 100% Certified Organic</span>
-                </label>
-
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={onlyInStock}
-                    onChange={(e) => setOnlyInStock(e.target.checked)}
-                    className="w-4 h-4 text-emerald-700 rounded border-stone-300 focus:ring-emerald-500"
-                  />
-                  <span className="text-xs font-bold text-stone-800">📦 In Stock Only</span>
                 </label>
               </div>
 
@@ -316,12 +367,47 @@ export const MarketplaceView = () => {
             
             {/* Top Toolbar */}
             <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-stone-500 font-medium">
-                Showing <strong className="text-stone-900 font-extrabold">{filteredProducts.length}</strong> verified farm harvests
+              <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 font-medium">
+                <span>
+                  Showing <strong className="text-stone-900 font-extrabold">{filteredProducts.length}</strong> harvests
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[11px]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  {inStockCount} In Stock
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[11px]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  {outOfStockCount} Out of Stock
+                </span>
               </div>
 
-              {/* Sort selector */}
-              <div className="flex items-center gap-2 self-end sm:self-auto">
+              {/* View Mode + Sort selector */}
+              <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+                {selectedCategoryFilter === 'all' && (
+                  <div className="inline-flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200 text-[11px] font-bold">
+                    <button
+                      onClick={() => setViewMode('grouped')}
+                      className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+                        viewMode === 'grouped' ? 'bg-white text-emerald-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+                      }`}
+                      title="Group by Category"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>By Category</span>
+                    </button>
+                    <button
+                      onClick={() => setViewMode('grid')}
+                      className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+                        viewMode === 'grid' ? 'bg-white text-emerald-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+                      }`}
+                      title="Show Unified Grid"
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                      <span>Grid</span>
+                    </button>
+                  </div>
+                )}
+
                 <span className="text-xs text-stone-500 font-medium flex items-center gap-1">
                   <ArrowUpDown className="w-3.5 h-3.5" /> Sort:
                 </span>
@@ -339,13 +425,60 @@ export const MarketplaceView = () => {
               </div>
             </div>
 
-            {/* Product Catalog Grid */}
+            {/* Product Catalog Grid / Category Sections */}
             {filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
+              selectedCategoryFilter === 'all' && viewMode === 'grouped' ? (
+                <div className="space-y-10">
+                  {groupedByCategory.map(({ category, items }) => {
+                    const catInStock = items.filter(i => i.inStock !== false && i.stock > 0).length;
+                    const catOut = items.length - catInStock;
+                    return (
+                      <section key={category.id} className="space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-stone-200">
+                          <div>
+                            <h2 className="text-xl sm:text-2xl font-black text-stone-900 font-display flex flex-wrap items-center gap-2">
+                              <span>{category.name}</span>
+                              <span className="text-xs font-bold bg-stone-200/80 text-stone-700 px-2.5 py-0.5 rounded-full">
+                                {items.length} items
+                              </span>
+                            </h2>
+                            <p className="text-xs text-stone-500 mt-0.5">{category.tagline}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                              {catInStock} In Stock
+                            </span>
+                            {catOut > 0 && (
+                              <span className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">
+                                {catOut} Out
+                              </span>
+                            )}
+                            <button
+                              onClick={() => setSelectedCategoryFilter(category.id)}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:text-emerald-950 ml-1"
+                            >
+                              <span>Focus</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                          {items.map((product) => (
+                            <ProductCard key={product.id} product={product} />
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {filteredProducts.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+              )
             ) : (
               <div className="bg-white rounded-3xl p-12 text-center border border-stone-200 shadow-sm space-y-4">
                 <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto">

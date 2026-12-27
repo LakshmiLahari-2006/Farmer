@@ -17,6 +17,7 @@ export const CategoryDetailView = ({ categoryId }) => {
   const [sortBy, setSortBy] = useState('popular');
   const [maxPrice, setMaxPrice] = useState(20000);
   const [onlyOrganic, setOnlyOrganic] = useState(false);
+  const [stockFilter, setStockFilter] = useState('all'); // 'all' | 'in-stock' | 'out-of-stock'
   const [searchQuery, setSearchQuery] = useState('');
 
   // Find category metadata
@@ -39,11 +40,24 @@ export const CategoryDetailView = ({ categoryId }) => {
   }, [categoryId]);
 
   // Filter products strictly belonging to this category
+  const allCategoryProducts = useMemo(() => {
+    if (!currentCategory) return [];
+    return products.filter((p) => p.category === currentCategory.id);
+  }, [products, currentCategory]);
+
+  const catInStockCount = useMemo(
+    () => allCategoryProducts.filter((p) => p.inStock !== false && p.stock > 0).length,
+    [allCategoryProducts]
+  );
+  const catOutOfStockCount = allCategoryProducts.length - catInStockCount;
+
   const categoryProducts = useMemo(() => {
     if (!currentCategory) return [];
-    return products.filter((p) => {
-      if (p.category !== currentCategory.id) return false;
+    return allCategoryProducts.filter((p) => {
       if (onlyOrganic && !p.isOrganic) return false;
+      const isAvail = p.inStock !== false && p.stock > 0;
+      if (stockFilter === 'in-stock' && !isAvail) return false;
+      if (stockFilter === 'out-of-stock' && isAvail) return false;
       if (p.price > maxPrice) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -56,9 +70,9 @@ export const CategoryDetailView = ({ categoryId }) => {
       if (sortBy === 'price-asc') return a.price - b.price;
       if (sortBy === 'price-desc') return b.price - a.price;
       if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
-      return (b.reviewCount || 0) - (a.reviewCount || 0);
+      return (b.reviewsCount || 0) - (a.reviewsCount || 0);
     });
-  }, [products, currentCategory, onlyOrganic, maxPrice, searchQuery, sortBy]);
+  }, [allCategoryProducts, currentCategory, onlyOrganic, stockFilter, maxPrice, searchQuery, sortBy]);
 
   return (
     <div className="py-8 bg-stone-100/60 min-h-screen">
@@ -99,10 +113,18 @@ export const CategoryDetailView = ({ categoryId }) => {
             <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed font-medium">
               {currentCategory.tagline || `Browse 100% farm-direct fresh ${currentCategory.name.toLowerCase()} sourced with transparent origin verification.`}
             </p>
-            <div className="pt-1 flex items-center gap-3">
+            <div className="pt-1 flex flex-wrap items-center gap-2.5">
               <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold text-white">
-                {categoryProducts.length} Products Available
+                {allCategoryProducts.length} Products
               </span>
+              <span className="px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/40 backdrop-blur-md text-xs font-bold text-emerald-100">
+                ● {catInStockCount} In Stock
+              </span>
+              {catOutOfStockCount > 0 && (
+                <span className="px-3 py-1 rounded-full bg-rose-500/25 border border-rose-400/40 backdrop-blur-md text-xs font-bold text-rose-100">
+                  ● {catOutOfStockCount} Out of Stock
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -123,7 +145,29 @@ export const CategoryDetailView = ({ categoryId }) => {
           </div>
 
           {/* Quick Filters */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <div className="inline-flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200 font-bold">
+              {[
+                { label: 'All', val: 'all' },
+                { label: 'In Stock', val: 'in-stock' },
+                { label: 'Out of Stock', val: 'out-of-stock' }
+              ].map((opt) => (
+                <button
+                  key={opt.val}
+                  onClick={() => setStockFilter(opt.val)}
+                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                    stockFilter === opt.val
+                      ? opt.val === 'out-of-stock'
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'bg-white text-emerald-900 shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
             <button
               onClick={() => setOnlyOrganic(!onlyOrganic)}
               className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
@@ -161,7 +205,7 @@ export const CategoryDetailView = ({ categoryId }) => {
             <h3 className="font-bold text-stone-900 text-base">No products match your current filters in this category.</h3>
             <p className="text-xs text-stone-500 max-w-sm mx-auto">Try clearing your search query or resetting the organic filter.</p>
             <button
-              onClick={() => { setSearchQuery(''); setOnlyOrganic(false); setMaxPrice(20000); }}
+              onClick={() => { setSearchQuery(''); setOnlyOrganic(false); setStockFilter('all'); setMaxPrice(20000); }}
               className="px-4 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold shadow-xs hover:bg-emerald-900 transition-colors"
             >
               Reset Category Filters

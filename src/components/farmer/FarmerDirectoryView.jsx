@@ -15,6 +15,7 @@ import {
 export const FarmerDirectoryView = () => {
   const { 
     farmers, 
+    products,
     setSelectedFarmer, 
     setCurrentView, 
     sendMessage 
@@ -22,6 +23,11 @@ export const FarmerDirectoryView = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedState, setSelectedState] = useState('all');
+
+  const availableStates = React.useMemo(() => {
+    const states = Array.from(new Set((farmers || []).map(f => f.state).filter(Boolean))).sort();
+    return ['all', ...states];
+  }, [farmers]);
 
   // Guarantee view starts at top
   useEffect(() => {
@@ -63,10 +69,10 @@ export const FarmerDirectoryView = () => {
             <span>Direct Agricultural Producers</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-stone-900 font-display">
-            Meet Verified Indian Farmers
+            Meet {farmers.length} Verified Indian Farmers
           </h1>
           <p className="text-sm text-stone-600 mt-2 leading-relaxed">
-            Discover the independent family growers, organic orchards, seed banks, and pasture dairies behind your food. Connect directly, inquire about bulk harvests, or browse their fresh crops.
+            Discover independent family growers, organic orchards, seed banks, and pasture dairies across {availableStates.length - 1} Indian states. Connect directly, inquire about bulk harvests, or browse their fresh crops.
           </p>
         </div>
 
@@ -85,7 +91,7 @@ export const FarmerDirectoryView = () => {
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             <span className="text-xs font-bold text-stone-500 mr-1">Filter State:</span>
-            {['all', 'Maharashtra', 'Punjab', 'Andhra Pradesh', 'Kerala', 'Rajasthan', 'Karnataka', 'Madhya Pradesh'].map((st) => (
+            {availableStates.map((st) => (
               <button
                 key={st}
                 onClick={() => setSelectedState(st)}
@@ -141,7 +147,9 @@ export const FarmerDirectoryView = () => {
                       <h3 className="font-bold text-stone-900 text-base group-hover:text-emerald-800 transition-colors">
                         {farmer.name}
                       </h3>
-                      <p className="text-[11px] text-stone-500 font-medium">{farmer.acreage} • {farmer.experience} Exp.</p>
+                      <p className="text-[11px] text-stone-500 font-medium">
+                        {farmer.acreage} • {farmer.experience} Exp. • {(products || []).filter(p => p.farmId === farmer.id).length} Products
+                      </p>
                     </div>
                   </div>
 

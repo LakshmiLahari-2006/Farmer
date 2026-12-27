@@ -32,6 +32,7 @@ export const ProductDetailModal = () => {
 
   const isWishlisted = wishlist.includes(selectedProduct.id);
   const farm = farms.find(f => f.id === selectedProduct.farmId);
+  const isAvailable = selectedProduct.inStock !== false && selectedProduct.stock > 0;
 
   const handleAddToCart = () => {
     addToCart(selectedProduct, quantity);
@@ -178,11 +179,12 @@ export const ProductDetailModal = () => {
 
                 {/* Add to Basket CTA */}
                 <button
+                  disabled={!isAvailable}
                   onClick={handleAddToCart}
-                  className="flex-1 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-lg shadow-emerald-700/20 transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-stone-200 disabled:text-stone-500 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg shadow-emerald-700/20 transition-all flex items-center justify-center gap-2"
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  <span>Add to Basket • ${(selectedProduct.price * quantity).toFixed(2)}</span>
+                  <span>{isAvailable ? `Add to Basket • ₹${selectedProduct.price * quantity}` : 'Out of Stock'}</span>
                 </button>
 
                 {/* Wishlist Button */}

@@ -105,7 +105,16 @@ export const AppProvider = ({ children }) => {
 
   const [farmers, setFarmers] = useState(() => {
     const saved = localStorage.getItem('agro_all_farmers');
-    return saved ? JSON.parse(saved) : FARMERS_DATA;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        const customAdded = parsed.filter(f => !FARMERS_DATA.some(fd => fd.id === f.id));
+        return [...FARMERS_DATA, ...customAdded];
+      } catch (e) {
+        return FARMERS_DATA;
+      }
+    }
+    return FARMERS_DATA;
   });
 
   const [cart, setCart] = useState(() => {
@@ -361,16 +370,25 @@ export const AppProvider = ({ children }) => {
 
   // Cart Operations
   const addToCart = (product, quantity = 1) => {
+    if (!product || !product.inStock || product.stock <= 0) {
+      addToast(
+        "Out of Stock",
+        `${product?.name || 'This item'} is currently unavailable. Please check back for the next harvest.`,
+        "error"
+      );
+      return;
+    }
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
+        const nextQty = Math.min(product.stock, existing.quantity + quantity);
         return prev.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, product, quantity: nextQty }
             : item
         );
       }
-      return [...prev, { product, quantity }];
+      return [...prev, { product, quantity: Math.min(product.stock, quantity) }];
     });
     addToast(
       "Added to Cart! 🛒",

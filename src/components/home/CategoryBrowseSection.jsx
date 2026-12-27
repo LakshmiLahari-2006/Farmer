@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { ArrowRight, Sparkles } from 'lucide-react';
 
 export const CategoryBrowseSection = () => {
-  const { setSelectedCategoryFilter, setCurrentView } = useApp();
+  const { products, setSelectedCategoryFilter, setCurrentView } = useApp();
 
   const handleCategorySelect = (catId) => {
     setSelectedCategoryFilter(catId);
@@ -41,7 +41,9 @@ export const CategoryBrowseSection = () => {
 
         {/* 9 Category Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 gap-4 sm:gap-6">
-          {CATEGORIES_DATA.map((cat) => (
+          {CATEGORIES_DATA.map((cat) => {
+            const catCount = products.filter(p => p.category === cat.id).length;
+            return (
             <div
               key={cat.id}
               onClick={() => handleCategorySelect(cat.id)}
@@ -62,7 +64,7 @@ export const CategoryBrowseSection = () => {
                 
                 {/* Item count badge */}
                 <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px] font-extrabold text-emerald-950 shadow-sm">
-                  {cat.itemCount}
+                  {catCount} Items
                 </div>
 
                 {/* Title over image */}
@@ -76,7 +78,8 @@ export const CategoryBrowseSection = () => {
                 <ArrowRight className="w-3.5 h-3.5 text-emerald-700 shrink-0 group-hover:translate-x-1 transition-transform ml-2" />
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
       </div>

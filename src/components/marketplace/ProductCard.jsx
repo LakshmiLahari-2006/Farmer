@@ -15,6 +15,8 @@ export const ProductCard = ({ product }) => {
 
   const isWishlisted = wishlist.includes(product.id);
   const origPrice = Math.round(product.price / (1 - (product.discount || 10) / 100));
+  const isAvailable = product.inStock !== false && product.stock > 0;
+  const isLowStock = isAvailable && product.stock <= 15;
 
   const handleFarmerClick = (e) => {
     e.stopPropagation();
@@ -44,7 +46,9 @@ export const ProductCard = ({ product }) => {
           <img
             src={product.image}
             alt={product.name}
-            className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500"
+            className={`w-full h-full object-cover transition-transform duration-500 ${
+              isAvailable ? 'group-hover:scale-108' : 'grayscale-[55%] opacity-70'
+            }`}
             loading="lazy"
             onError={(e) => {
               e.target.onerror = null;
@@ -52,14 +56,28 @@ export const ProductCard = ({ product }) => {
             }}
           />
 
+          {/* Out of Stock Overlay */}
+          {!isAvailable && (
+            <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center pointer-events-none z-10">
+              <span className="px-4 py-1.5 rounded-full bg-rose-600/95 text-white text-xs font-black tracking-wider uppercase shadow-lg border border-white/25">
+                Out of Stock
+              </span>
+            </div>
+          )}
+
           {/* Top Overlay Gradient */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20 pointer-events-none" />
 
           {/* Discount Badge & Organic Badge */}
           <div className="absolute top-3 left-3 flex flex-col gap-1">
-            {product.discount > 0 && (
+            {isAvailable && product.discount > 0 && (
               <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold uppercase shadow-sm">
                 {product.discount}% OFF
+              </span>
+            )}
+            {isLowStock && (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-600/95 text-white text-[10px] font-bold shadow-sm">
+                Only {product.stock} Left
               </span>
             )}
             {product.isOrganic && (
@@ -119,13 +137,28 @@ export const ProductCard = ({ product }) => {
           </p>
 
           {/* MOQ / Certifications */}
-          <div className="flex items-center justify-between text-[11px] text-stone-500 pt-1">
-            <span className="bg-stone-100 px-2 py-0.5 rounded-md font-medium text-stone-700">
-              Min. Order: <strong>{product.moq || '1 Unit'}</strong>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 pt-1">
+            <span className="bg-stone-100 px-2 py-0.5 rounded-md font-medium text-stone-700 truncate">
+              Min: <strong>{product.moq || '1 Unit'}</strong>
             </span>
-            <span className="text-emerald-700 font-bold">
-              {product.stock > 0 ? `${product.stock} In Stock` : 'Out of Stock'}
-            </span>
+            {isAvailable ? (
+              isLowStock ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Low Stock ({product.stock})
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  In Stock ({product.stock})
+                </span>
+              )
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                Out of Stock
+              </span>
+            )}
           </div>
 
         </div>
@@ -146,24 +179,34 @@ export const ProductCard = ({ product }) => {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={handleAddToCart}
-            disabled={!product.inStock || product.stock <= 0}
-            className="px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-emerald-50 hover:text-emerald-900 border border-stone-200 active:scale-95 disabled:bg-stone-100 disabled:text-stone-400 text-stone-700 font-bold text-xs transition-all flex items-center gap-1 cursor-pointer"
-            title="Add to Cart"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Add</span>
-          </button>
-          <button
-            onClick={handleBuyNow}
-            disabled={!product.inStock || product.stock <= 0}
-            className="px-3 py-2 rounded-xl bg-[#064e3b] hover:bg-[#053f30] active:scale-95 disabled:bg-stone-200 disabled:text-stone-400 text-white font-bold text-xs shadow-md shadow-emerald-950/20 transition-all flex items-center gap-1 cursor-pointer"
-            title="Buy Now Instantly"
-          >
-            <Zap className="w-3.5 h-3.5 text-amber-300" />
-            <span>Buy Now</span>
-          </button>
+          {isAvailable ? (
+            <>
+              <button
+                onClick={handleAddToCart}
+                className="px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-emerald-50 hover:text-emerald-900 border border-stone-200 active:scale-95 text-stone-700 font-bold text-xs transition-all flex items-center gap-1 cursor-pointer"
+                title="Add to Cart"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Add</span>
+              </button>
+              <button
+                onClick={handleBuyNow}
+                className="px-3 py-2 rounded-xl bg-[#064e3b] hover:bg-[#053f30] active:scale-95 text-white font-bold text-xs shadow-md shadow-emerald-950/20 transition-all flex items-center gap-1 cursor-pointer"
+                title="Buy Now Instantly"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-300" />
+                <span>Buy Now</span>
+              </button>
+            </>
+          ) : (
+            <button
+              disabled
+              onClick={(e) => e.stopPropagation()}
+              className="px-3.5 py-2 rounded-xl bg-stone-100 border border-stone-200 text-stone-400 font-bold text-xs cursor-not-allowed"
+            >
+              Out of Stock
+            </button>
+          )}
         </div>
       </div>
 

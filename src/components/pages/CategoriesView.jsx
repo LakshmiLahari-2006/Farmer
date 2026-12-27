@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { ArrowRight, Sprout, Sparkles } from 'lucide-react';
 
 export const CategoriesView = () => {
-  const { setSelectedCategoryFilter, setCurrentView } = useApp();
+  const { products, setSelectedCategoryFilter, setCurrentView } = useApp();
 
   // Guarantee view starts at top
   useEffect(() => {
@@ -33,13 +33,16 @@ export const CategoriesView = () => {
             Explore Farm Categories
           </h1>
           <p className="text-sm text-stone-600 mt-2">
-            Browse our full catalog of 100+ authentic agricultural products grouped by crop variety and farming specialty. Click any category to view its direct harvests.
+            Browse our full catalog of {products.length} authentic agricultural products grouped by crop variety and farming specialty. Click any category to view its direct harvests and stock availability.
           </p>
         </div>
 
         {/* Categories Banner Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {CATEGORIES_DATA.map((cat) => (
+          {CATEGORIES_DATA.map((cat) => {
+            const catProducts = products.filter(p => p.category === cat.id);
+            const inStockCount = catProducts.filter(p => p.inStock !== false && p.stock > 0).length;
+            return (
             <div
               key={cat.id}
               onClick={() => handleSelectCategory(cat)}
@@ -58,8 +61,13 @@ export const CategoriesView = () => {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
                   
-                  <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-md px-3 py-1 rounded-full text-xs font-black text-emerald-950 shadow-md">
-                    {cat.itemCount}
+                  <div className="absolute top-4 right-4 flex flex-col items-end gap-1">
+                    <span className="bg-white/95 backdrop-blur-md px-3 py-1 rounded-full text-xs font-black text-emerald-950 shadow-md">
+                      {catProducts.length} Items
+                    </span>
+                    <span className="bg-emerald-700/90 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white shadow-sm">
+                      {inStockCount} In Stock
+                    </span>
                   </div>
 
                   <div className="absolute bottom-4 left-5 right-5 text-white">
@@ -80,7 +88,8 @@ export const CategoriesView = () => {
               </div>
 
             </div>
-          ))}
+            );
+          })}
         </div>
 
       </div>

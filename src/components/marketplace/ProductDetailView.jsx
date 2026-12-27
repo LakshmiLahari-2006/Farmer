@@ -57,6 +57,8 @@ export const ProductDetailView = () => {
   const isWishlisted = wishlist.includes(selectedProduct.id);
   const farmer = farmers.find(f => f.id === selectedProduct.farmId) || farmers[0];
   const origPrice = Math.round(selectedProduct.price / (1 - (selectedProduct.discount || 10) / 100));
+  const isAvailable = selectedProduct.inStock !== false && selectedProduct.stock > 0;
+  const isLowStock = isAvailable && selectedProduct.stock <= 15;
   
   // Build product photo gallery
   const productGallery = selectedProduct.images && selectedProduct.images.length > 0
@@ -144,12 +146,26 @@ export const ProductDetailView = () => {
               <img
                 src={productGallery[activeImageIndex] || selectedProduct.image}
                 alt={selectedProduct.name}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                className={`w-full h-full object-cover transition-transform duration-500 ${
+                  isAvailable ? 'group-hover:scale-105' : 'grayscale-[55%] opacity-75'
+                }`}
               />
+              {!isAvailable && (
+                <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center pointer-events-none">
+                  <span className="px-5 py-2 rounded-full bg-rose-600/95 text-white text-sm font-black tracking-wider uppercase shadow-xl border border-white/25">
+                    Out of Stock
+                  </span>
+                </div>
+              )}
               <div className="absolute top-4 left-4 flex flex-col gap-1">
-                {selectedProduct.discount > 0 && (
+                {isAvailable && selectedProduct.discount > 0 && (
                   <span className="px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-black shadow-md">
                     {selectedProduct.discount}% OFF
+                  </span>
+                )}
+                {isLowStock && (
+                  <span className="px-3 py-1 rounded-full bg-amber-600 text-white text-xs font-bold shadow-md">
+                    Only {selectedProduct.stock} Left
                   </span>
                 )}
                 {selectedProduct.isOrganic && (
@@ -245,7 +261,24 @@ export const ProductDetailView = () => {
               <div className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <span className="text-stone-400 block text-[10px] uppercase font-bold">Stock Availability:</span>
-                  <span className="font-extrabold text-emerald-800">{selectedProduct.stock} Units Available</span>
+                  {isAvailable ? (
+                    isLowStock ? (
+                      <span className="font-extrabold text-amber-700 inline-flex items-center gap-1.5 mt-0.5">
+                        <span className="w-2 h-2 rounded-full bg-amber-500" />
+                        Low Stock ({selectedProduct.stock} left)
+                      </span>
+                    ) : (
+                      <span className="font-extrabold text-emerald-800 inline-flex items-center gap-1.5 mt-0.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        In Stock ({selectedProduct.stock} units)
+                      </span>
+                    )
+                  ) : (
+                    <span className="font-extrabold text-rose-700 inline-flex items-center gap-1.5 mt-0.5">
+                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      Out of Stock
+                    </span>
+                  )}
                 </div>
                 <div>
                   <span className="text-stone-400 block text-[10px] uppercase font-bold">Minimum Order (MOQ):</span>
@@ -273,17 +306,19 @@ export const ProductDetailView = () => {
               <div className="flex items-center gap-3">
                 
                 {/* Stepper */}
-                <div className="flex items-center border border-stone-200 bg-stone-50 rounded-2xl p-1">
+                <div className={`flex items-center border border-stone-200 bg-stone-50 rounded-2xl p-1 ${!isAvailable ? 'opacity-50' : ''}`}>
                   <button
+                    disabled={!isAvailable}
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="w-8 h-8 rounded-xl bg-white hover:bg-stone-100 text-stone-700 flex items-center justify-center shadow-xs"
+                    className="w-8 h-8 rounded-xl bg-white hover:bg-stone-100 text-stone-700 flex items-center justify-center shadow-xs disabled:cursor-not-allowed"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <span className="w-10 text-center text-sm font-black text-stone-900">{quantity}</span>
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-8 h-8 rounded-xl bg-white hover:bg-stone-100 text-stone-700 flex items-center justify-center shadow-xs"
+                    disabled={!isAvailable || quantity >= selectedProduct.stock}
+                    onClick={() => setQuantity(Math.min(selectedProduct.stock, quantity + 1))}
+                    className="w-8 h-8 rounded-xl bg-white hover:bg-stone-100 text-stone-700 flex items-center justify-center shadow-xs disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -291,11 +326,12 @@ export const ProductDetailView = () => {
 
                 {/* Add to Cart CTA */}
                 <button
+                  disabled={!isAvailable}
                   onClick={handleAddToCart}
-                  className="flex-1 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow-lg shadow-emerald-800/20 transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-stone-200 disabled:text-stone-500 disabled:shadow-none disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-lg shadow-emerald-800/20 transition-all flex items-center justify-center gap-2"
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  <span>Add to Cart • ₹{selectedProduct.price * quantity}</span>
+                  <span>{isAvailable ? `Add to Cart • ₹${selectedProduct.price * quantity}` : 'Currently Out of Stock'}</span>
                 </button>
 
                 {/* Wishlist */}
@@ -323,13 +359,19 @@ export const ProductDetailView = () => {
               </div>
 
               {/* Buy Now Direct */}
-              <button
-                onClick={handleBuyNow}
-                className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-md transition-all flex items-center justify-center gap-1.5"
-              >
-                <span>Instant Buy Now</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              {isAvailable ? (
+                <button
+                  onClick={handleBuyNow}
+                  className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-md transition-all flex items-center justify-center gap-1.5"
+                >
+                  <span>Instant Buy Now</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <div className="w-full py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs text-center">
+                  This harvest is currently out of stock — check back soon or message the farmer below.
+                </div>
+              )}
             </div>
 
           </div>
