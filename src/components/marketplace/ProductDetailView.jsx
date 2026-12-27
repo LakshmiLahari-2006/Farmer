@@ -60,14 +60,10 @@ export const ProductDetailView = () => {
   const isAvailable = selectedProduct.inStock !== false && selectedProduct.stock > 0;
   const isLowStock = isAvailable && selectedProduct.stock <= 15;
   
-  // Build product photo gallery
+  // Build product photo gallery strictly from this product's own reference photos
   const productGallery = selectedProduct.images && selectedProduct.images.length > 0
-    ? selectedProduct.images
-    : [
-        selectedProduct.image,
-        farmer.coverImage || "https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=600&q=80",
-        "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80"
-      ];
+    ? selectedProduct.images.filter(Boolean)
+    : [selectedProduct.image];
   
   // Related products from same category
   const relatedProducts = products
@@ -145,7 +141,11 @@ export const ProductDetailView = () => {
             <div className="relative aspect-square w-full rounded-3xl overflow-hidden bg-stone-100 border border-stone-200 group">
               <img
                 src={productGallery[activeImageIndex] || selectedProduct.image}
-                alt={selectedProduct.name}
+                alt={`${selectedProduct.name} - Photo ${activeImageIndex + 1}`}
+                onError={(e) => {
+                  e.target.onerror = null;
+                  e.target.src = selectedProduct.image;
+                }}
                 className={`w-full h-full object-cover transition-transform duration-500 ${
                   isAvailable ? 'group-hover:scale-105' : 'grayscale-[55%] opacity-75'
                 }`}
@@ -182,24 +182,34 @@ export const ProductDetailView = () => {
             </div>
 
             {/* Gallery Thumbnail Selector Strip */}
-            <div className="flex items-center gap-3 overflow-x-auto pb-1">
-              {productGallery.map((imgUrl, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setActiveImageIndex(idx)}
-                  className={`relative w-20 h-20 rounded-2xl overflow-hidden border-2 transition-all shrink-0 ${
-                    activeImageIndex === idx 
-                      ? 'border-emerald-600 ring-2 ring-emerald-400/40 scale-105 shadow-md' 
-                      : 'border-stone-200 opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img src={imgUrl} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
-                  <span className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[8px] font-bold py-0.5 text-center">
-                    {idx === 0 ? 'Produce' : idx === 1 ? 'Farm Gate' : 'Quality'}
-                  </span>
-                </button>
-              ))}
-            </div>
+            {productGallery.length > 1 && (
+              <div className="flex items-center gap-3 overflow-x-auto pb-1">
+                {productGallery.map((imgUrl, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setActiveImageIndex(idx)}
+                    className={`relative w-20 h-20 rounded-2xl overflow-hidden border-2 transition-all shrink-0 ${
+                      activeImageIndex === idx 
+                        ? 'border-emerald-600 ring-2 ring-emerald-400/40 scale-105 shadow-md' 
+                        : 'border-stone-200 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`${selectedProduct.name} reference ${idx + 1}`}
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = selectedProduct.image;
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-0 inset-x-0 bg-black/55 text-white text-[8px] font-bold py-0.5 text-center">
+                      Photo {idx + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Quick badges */}
             <div className="grid grid-cols-2 gap-2 text-xs pt-1">

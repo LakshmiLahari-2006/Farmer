@@ -1,4 +1,5 @@
 import { ALL_PRODUCTS as BASE_PRODUCTS } from './productsData.js';
+import { PRODUCT_GALLERIES } from './productGalleries.js';
 
 export const ADDITIONAL_PRODUCTS = [
   // ==========================================
@@ -1354,4 +1355,11 @@ export const ADDITIONAL_PRODUCTS = [
   }
 ];
 
-export const FULL_100_PRODUCTS = [...BASE_PRODUCTS, ...ADDITIONAL_PRODUCTS];
+export const FULL_100_PRODUCTS = [...BASE_PRODUCTS, ...ADDITIONAL_PRODUCTS].map((product) => {
+  const extras = (PRODUCT_GALLERIES[product.id] || []).filter(Boolean);
+  const uniqueImages = Array.from(new Set([product.image, ...extras]));
+  return {
+    ...product,
+    images: uniqueImages
+  };
+});
